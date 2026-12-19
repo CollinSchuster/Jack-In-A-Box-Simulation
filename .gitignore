@@ -4,5 +4,5 @@ __pycache__/
 __marimo__/
 dist/
 .DS_Store
-# Course material, the write-up and the original notebook stay on this computer only
+# Course material, the write-up and the original notebook stay on my computer only
 docs/
