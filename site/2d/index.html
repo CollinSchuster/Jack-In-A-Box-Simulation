@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2D jack-in-a-box</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {delimiters: [
+    {left: '$$', right: '$$', display: true}, {left: '\\(', right: '\\)', display: false}]})"></script>
+<!-- SITE_NAV_STYLE -->
+<style>
+  :root { --ink: #0F172A; --soft: #475569; --line: #E2E8F0; --accent: #15803D; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 8px 0 6px; }
+  h2 { font-size: 1.45rem; margin: 48px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.12rem; margin: 28px 0 6px; }
+  .lead { color: var(--soft); font-size: 1.05rem; margin-top: 0; }
+  figure { margin: 24px 0; }
+  figure img, video { width: 100%; max-width: 640px; margin: 0 auto; height: auto; border: 1px solid var(--line); border-radius: 8px; display: block; }
+  figcaption { color: var(--soft); font-size: 0.92rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; margin: 12px 0; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; }
+  .correction { border-left: 4px solid #D97706; background: #FFFBEB; padding: 10px 14px; margin: 14px 0;
+                border-radius: 0 6px 6px 0; font-size: 0.96rem; }
+  .correction b:first-child { color: #92400E; }
+  .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+  pre { background: #0F172A; color: #E2E8F0; padding: 16px; border-radius: 8px; overflow-x: auto;
+        font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  details { border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; margin: 10px 0; }
+  summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+  .button { display: inline-block; background: var(--accent); color: #fff; text-decoration: none;
+            font-weight: 600; padding: 10px 18px; border-radius: 8px; min-height: 44px; }
+  .button:focus-visible, summary:focus-visible { outline: 3px solid #F59E0B; outline-offset: 2px; }
+  code { font-size: 0.92em; }
+</style>
+</head>
+<body>
+<!-- SITE_NAV -->
+<main>
+<h1>ME 314 Final: Simulating Jack in the Box (2D)</h1>
+<p class="lead">Here is a simulation of my planar jack-in-a-box project.
+A 3D version that I created after college is also visible on this website. The 3D version builds on everything shown in this 2D example and is a good demonstration of continuous integration and development.</p>
+
+<figure>
+  <video controls muted playsinline preload="metadata" poster="media/poster.png" aria-label="Animation of the corrected 2D simulation: a red box turning while a green jack bounces inside it">
+    <source src="media/jack_2d.mp4" type="video/mp4">
+  </video>
+  <figcaption>The simulation runs for 10 seconds by default. A support cancels the box's weight; however, it still slowly sinks due to collisions with the jack, which has no support.</figcaption>
+</figure>
+
+<h2>Description</h2>
+<p>For my final project, I was tasked with simulating a 2D (planar) jack-in-a-box system using symbolic mathematics and Lagrangian mechanics in Python. I derived its motion from the
+Euler–Lagrange equations, handled the impacts between the jack and the box's walls with the impact equations,
+and animated the result over time. The box is twisted back and forth by an external torque while gravity
+pulls on both bodies and a support cancels the box's weight. The jack is an object with four balls pointing outward in 2D. I expected to see impacts between the two rigid bodies, with
+each impact changing the jack's motion far more than the box's, due to the difference in their masses.</p>
+<div class="correction"><b>Caution.</b> A <em>torque</em>, or a twist, is applied about
+the box's center. It turns the box but does not push it in any direction. The deviation you may notice in the box's rotation is due to the impact force from the jack.</div>
+<p>Both bodies start centered at the origin of the world frame. The jack starts at rest, and the box
+starts with an angular velocity of \(\dot\theta_{box} = -1.5\) rad/s (clockwise).</p>
+<p>The system's configuration is the vector of six generalized coordinates, with their respective first- and
+second-order time derivatives:</p>
+$$q = \begin{bmatrix} x_{box} \\ y_{box} \\ \theta_{box} \\ x_{jack} \\ y_{jack} \\ \theta_{jack}\end{bmatrix},
+\qquad \dot q = \frac{dq}{dt}, \qquad \ddot q = \frac{d\dot q}{dt}$$
+
+<h2>Variables and parameter values</h2>
+<table>
+<thead><tr><th>Symbol</th><th>Name</th><th>Value or unit</th></tr></thead>
+<tbody>
+<tr><td>\(m_{box}\)</td><td>Mass of each of the box's 4 wall masses</td><td>150 kg (600 kg in total)</td></tr>
+<tr><td>\(m_{jack}\)</td><td>Mass of each of the jack's 4 masses</td><td>2 kg (8 kg in total)</td></tr>
+<tr><td>\(L_{box}\)</td><td>Half-width of the box</td><td>8 m (16 m wide)</td></tr>
+<tr><td>\(L_{jack}\)</td><td>Length of each jack arm</td><td>1 m</td></tr>
+<tr><td>\(A\)</td><td>Amplitude of the shaking torque</td><td>25,000 N·m</td></tr>
+<tr><td>\(g\)</td><td>Gravitational acceleration</td><td>9.8 m/s²</td></tr>
+<tr><td>\(\Delta t\)</td><td>Time step</td><td>0.0025 s, over \(t \in [0, 10]\) s</td></tr>
+<tr><td>\(g_{AB}\)</td><td>Rigid body transformation from frame A to frame B</td><td>4×4 matrix</td></tr>
+<tr><td>\(R,\ p\)</td><td>Rotation matrix and position vector inside \(g\)</td><td>—, m</td></tr>
+<tr><td>\(V^b\)</td><td>Body velocity (linear and angular, in the body's own frame)</td><td>m/s, rad/s</td></tr>
+<tr><td>\(\mathcal I\)</td><td>Inertia matrix (masses and moments of inertia)</td><td>kg, kg·m²</td></tr>
+<tr><td>\(KE,\ V\)</td><td>Kinetic and potential energy</td><td>J</td></tr>
+<tr><td>\(\mathcal L\)</td><td>Lagrangian, \(KE - V\)</td><td>J</td></tr>
+<tr><td>\(H\)</td><td>Hamiltonian (total energy)</td><td>J</td></tr>
+<tr><td>\(F_{ext}\)</td><td>External generalized forces: support force and shaking torque</td><td>N, N·m</td></tr>
+<tr><td>\(\phi_{ij}\)</td><td>Impact constraint: distance from jack mass \(j\) to wall \(i\)</td><td>m</td></tr>
+<tr><td>\(\nabla\phi\)</td><td>Gradient of \(\phi\) with respect to \(q\)</td><td>—</td></tr>
+<tr><td>\(\lambda\)</td><td>Impact multiplier: the size of the momentum jump</td><td>kg·m/s</td></tr>
+<tr><td>\(\tau^-,\ \tau^+\)</td><td>Just before and just after an impact</td><td>—</td></tr>
+</tbody>
+</table>
+
+<h2>Drawings and rigid body transformations</h2>
+<p>The world frame is fixed, and the two bodies can translate and rotate freely in the plane. I used 11
+frames in total: one for each of the jack's 4 masses, one for each of the box's 4 walls, the world frame,
+the center of the box, and the center of the jack. The position and orientation of the jack and box are represented by transformation matrices from the special Euclidean group \(SE(2)\), written here in 4×4 form (a rotation about an axis and the translations within the plane).</p>
+<figure>
+  <img src="media/frames.png" alt="Hand drawing of the box with walls 1 to 4 labeled at right, bottom, left and top, each with its own x and y frame, and the jack at the center with frames on its four masses. Box half-width is L_box and arm length is L_j. A key shows frame colors: jack's masses red, world and box center purple, box walls blue, center of jack green." loading="lazy">
+  <figcaption>Figure 1. The system and its frames: the jack's masses (red), the world/box center (purple),
+   the box's walls (blue), and the jack's center (green).</figcaption>
+</figure>
+<p>Every transformation uses the standard planar rigid body transformation, a rotation by \(\theta\)
+followed by a translation \((x, y)\):</p>
+$$g(x, y, \theta) = \begin{bmatrix} \cos\theta & -\sin\theta & 0 & x \\ \sin\theta & \cos\theta & 0 & y \\
+0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix} = \begin{bmatrix} R & p \\ 0 & 1\end{bmatrix}$$
+<p>Pause to think about what each of these values means in relation to Figure 1.</p>
+<h3>Box frame transformations</h3>
+<p>From the world frame to the center of the box, then from the box's center to each wall:</p>
+$$g_{W,box} = g(x_{box}, y_{box}, \theta_{box}), \qquad g_{W,box(i)} = g_{W,box}\; g_{box,box(i)}$$
+<p>Each \(g_{box,box(i)}\) is a pure translation to the center of wall \(i\):</p>
+<table>
+<thead><tr><th>Wall \(i\)</th><th>Side</th><th>Offset from the box's center</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Right</td><td>\((L_{box},\ 0)\)</td></tr>
+<tr><td>2</td><td>Bottom</td><td>\((0,\ -L_{box})\)</td></tr>
+<tr><td>3</td><td>Left</td><td>\((-L_{box},\ 0)\)</td></tr>
+<tr><td>4</td><td>Top</td><td>\((0,\ L_{box})\)</td></tr>
+</tbody>
+</table>
+<div class="correction"><b>Note:</b> Wall 1 is offset by \(L_{box}\) along the x-axis only; its y offset is 0. This may make it clearer why the total length of the box's wall is \(2L_{box}\).</div>
+
+<h3>Jack frame transformations</h3>
+<p>In the same way, from the world to the jack's center and then to each of its masses \(j\), at
+\((L_{jack}, 0)\), \((0, -L_{jack})\), \((-L_{jack}, 0)\) and \((0, L_{jack})\):</p>
+$$g_{W,jack} = g(x_{jack}, y_{jack}, \theta_{jack}), \qquad g_{W,jack(j)} = g_{W,jack}\; g_{jack,jack(j)}$$
+
+<h3>Wall-to-mass transformations</h3>
+<p>To measure where mass \(j\) is as seen from wall \(i\), I composed the inverse of one transformation
+with the other. This gives 16 transformations, one for each wall and mass pair:</p>
+$$g_{box(i),jack(j)} = g_{W,box(i)}^{-1}\; g_{W,jack(j)}, \qquad
+g^{-1} = \begin{bmatrix} R^T & -R^Tp \\ 0 & 1\end{bmatrix}$$
+<p>The inverse needs no matrix inversion, because the inverse of a rotation is its transpose.</p>
+
+<h2>External forces and inertia</h2>
+<p>The shaking is a sinusoidal torque on the box, with amplitude \(A\) and a period of 3 s:</p>
+$$F_{ext} = \begin{bmatrix} 0 \\ 4m_{box}\,g \\ A\cos\!\left(\tfrac{2\pi t}{3}\right) \\ 0 \\ 0 \\ 0 \end{bmatrix}
+\begin{matrix} \leftarrow x_{box} \\ \leftarrow y_{box} \\ \leftarrow \theta_{box} \\ \leftarrow x_{jack} \\ \leftarrow y_{jack} \\ \leftarrow \theta_{jack}\end{matrix}$$
+<div class="correction"><b>Correction.</b> My original write-up said that no gravitational force acts on the box, but one does. The second entry is an upward support force equal to the box's weight, so the two cancel,
+which keeps the box in view. The support does not carry the jack's weight. Each time the jack lands on
+the bottom wall it pushes the box down, so over 10 s the pair sinks about 6.4 m. That matches
+\(\tfrac12 \tfrac{m_{jack}}{m_{box}+m_{jack}}\, g\, t^2\). Also, the shaking term is
+\(\cos(2\pi t/3)\), not \(\cos(2\pi\theta t/3)\). This can be confusing given the symbolic variables, but the torque depends only on time, not on the box's angle.</div>
+<p>Both bodies are made of 4 point masses, each at distance \(L\) from the center, so the moment of
+inertia is</p>
+$$I = \sum_{i=1}^{N} m_i r_i^2 = 4\,m\,L^2, \qquad
+\mathcal I = \operatorname{diag}(4m,\ 4m,\ 4m,\ 0,\ 0,\ 4mL^2)$$
+<p>with the first three entries for motion along x, y and z, and the last for turning in the plane.</p>
+
+<h2>Body velocity, energy and the Lagrangian</h2>
+<p>The body velocity of each body comes from its transformation and its time derivative, using the
+inverse and the "unhat" operation that reads the six velocity components out of a 4×4 matrix:</p>
+$$V^b = \left(g^{-1}\dot g\right)^{\vee} = \begin{bmatrix} v_x & v_y & v_z & \omega_x & \omega_y & \omega_z \end{bmatrix}^T$$
+<p>With the inertia matrices, the kinetic and potential energies and the Lagrangian are</p>
+$$KE = \tfrac12 (V^b_{box})^T\, \mathcal I_{box}\, V^b_{box} + \tfrac12 (V^b_{jack})^T\, \mathcal I_{jack}\, V^b_{jack}$$
+$$\begin{aligned} KE &= \tfrac12(4m_{box})(\dot x_{box}^2 + \dot y_{box}^2) + \tfrac12(4m_{box}L_{box}^2)\dot\theta_{box}^2 \\
+&\quad + \tfrac12(4m_{jack})(\dot x_{jack}^2 + \dot y_{jack}^2) + \tfrac12(4m_{jack}L_{jack}^2)\dot\theta_{jack}^2 \end{aligned}$$
+$$V = 4m_{box}\,g\,y_{box} + 4m_{jack}\,g\,y_{jack}, \qquad \mathcal L = KE - V$$
+
+<h2>Forced Euler–Lagrange equations</h2>
+$$\frac{d}{dt}\frac{\partial \mathcal L}{\partial \dot q} - \frac{\partial \mathcal L}{\partial q} = F_{ext}$$
+<p>Solving for the accelerations gives six simple equations:</p>
+$$\ddot x_{box} = 0,\qquad \ddot y_{box} = 0,\qquad \ddot\theta_{box} = \frac{A\cos(2\pi t/3)}{4m_{box}L_{box}^2}$$
+$$\ddot x_{jack} = 0,\qquad \ddot y_{jack} = -g,\qquad \ddot\theta_{jack} = 0$$
+<p>Between impacts the box only turns, driven by the torque, and the jack falls freely. The two bodies
+interact only through impacts.</p>
+
+<h2>Impact constraints</h2>
+<p>I defined 16 constraints, the distance from each of the jack's 4 masses to each of the box's 4 walls.
+Each is one entry of a wall-to-mass transformation: the x offset for the left and right walls (∥) and the
+y offset for the bottom and top walls (=).</p>
+<div class="correction"><b>Correction from the original code.</b> Each constraint now has one sign convention:
+\(\phi > 0\) inside the box, \(\phi = 0\) at contact and \(\phi < 0\) outside. Before, the right and top
+walls were negative inside while the others were positive. This isn't critical for conceptual understanding but it is important if you are following along with the coding notebook.</div>
+<p>For example, for jack mass \(k\) at \((x_k, y_k)\) and the bottom wall:</p>
+$$\phi_{2k} = L_{box} - (x_k - x_{box})\sin\theta_{box} + (y_k - y_{box})\cos\theta_{box}$$
+
+<h2>Hamiltonian</h2>
+<p>The Hamiltonian, the total energy, is used to write the impact equations:</p>
+$$H = \sum\limits_{i} \frac{\partial \mathcal L}{\partial \dot q}\cdot\dot q - \mathcal L = KE + V$$
+
+<h2>Impacts</h2>
+<p>At an impact the momentum \(p = \partial\mathcal L/\partial\dot q\) jumps in the direction of the
+constraint's gradient, and the energy does not change:</p>
+$$p^+ - p^- = \lambda\,\nabla\phi, \qquad H^+ = H^-$$
+<p>The first equation gives \(\dot q^+ = \dot q^- + \lambda\,\mathcal M^{-1}\nabla\phi^T\), where
+\(\mathcal M\) is the mass matrix. Substituting into the second leaves one equation for \(\lambda\):</p>
+$$\tfrac12 a\lambda^2 + b\lambda = 0, \qquad a = \nabla\phi\,\mathcal M^{-1}\nabla\phi^T,\quad b = \nabla\phi\,\dot q^-$$
+<p>One root is \(\lambda = 0\), meaning nothing happened. The other is the impact:</p>
+$$\lambda = -\frac{2b}{a} = \frac{-2\,\nabla\phi\,\dot q^-}{\nabla\phi\,\mathcal M^{-1}\nabla\phi^T}$$
+<p>I used two functions. <code>impact_condition()</code> decides whether an impact has happened, and
+which wall it is, and <code>impact_update()</code> returns the state just after it.</p>
+<div class="correction"><b>Caution.</b> The original <code>impact_condition()</code> reported an impact
+whenever any \(|\phi|\) was under a threshold. That threshold needs to be small enough to avoid false positives. The jack could bounce before contact, the impact could fire again as the jack
+moved away, or a fast jack could be missed entirely and escape. At some settings the jack escaped the box. Now each time step
+is a <em>trial</em>: if any \(\phi\) would become negative, the simulation goes back to the last valid state,
+applies the impact for the wall the jack is moving into (\(\nabla\phi\cdot\dot q < 0\)), and tries again.
+<code>impact_update()</code> uses the solved formula for \(\lambda\) instead of calling
+<code>sym.solve</code> at every impact. Therefore, it cannot return nothing, and it checks that the wall pushes
+(\(\lambda > 0\)).</div>
+
+<h2>Simulation</h2>
+<p><code>dyn()</code> takes the state and returns its rate of change. <code>integrate()</code> takes one
+fourth-order Runge–Kutta step, and <code>simulate()</code> repeats that from \(t = 0\) to 10 s, handling
+each impact along the way.</p>
+
+<figure>
+  <img src="media/graphs.png" alt="Four graphs over 10 seconds: box position, jack position, box velocity and jack velocity, each showing x, y and theta." loading="lazy">
+  <figcaption>Figure 2. Position and velocity of the box and jack from the corrected simulation.</figcaption>
+</figure>
+<p>The box's angular velocity, \(\dot\theta_{box}\), swings between about −1.8 and −1.2 rad/s with a 3 s
+period, which is the torque at work:
+\(\dot\theta_{box}(t) = -1.5 + \tfrac{A}{4m_{box}L_{box}^2}\tfrac{3}{2\pi}\sin\tfrac{2\pi t}{3}\). In the
+jack's velocity graph, \(\dot y_{jack}\) falls in straight lines of slope −9.8 m/s², which is gravity.
+Each sudden jump is an impact. Comparing the two bodies, the jack's velocities change by many m/s at each
+impact while the box's change by tenths of a m/s. The box is 75 times heavier, so it takes the same
+momentum change with a much smaller change in speed. The box's \(y\) velocity steps further down at each
+bounce off the bottom wall, which is the sinking described above.</p>
+
+<h2>Further notes on my analysis</h2>
+<p>My values were chosen to make the animation readable on a large grid, not to model a real object. A
+1 m box would need everything rescaled, and because gravity does not scale with size, a smaller system
+does not behave like a shrunken copy of this one. The 3D page discusses this in detail. A full 3D
+analysis, which I noted as future work, needs rotation matrices instead of a single angle and 36
+constraints instead of 16. That is what the 3D page does.</p>
+
+<h2>Code</h2>
+<p>The corrected notebook and the code behind this page are kept in the project's GitHub repository.
+Its README explains how to open the notebook in Google Colab or Jupyter. The parameters are typed in
+the notebook's <strong>Parameters</strong> cell, and every change from my original is marked
+<code># CORRECTION:</code>.</p>
+</main>
+</body>
+</html>
